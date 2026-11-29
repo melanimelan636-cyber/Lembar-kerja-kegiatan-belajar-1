@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KEGIATAN BELAJAR 1 [DASAR-DASAR CELANA]</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8f8fb;--tx:#283673;--ac:#ff751f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Poppins,system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+.wide{max-width:1100px}
+h1{font-size:1.5rem;line-height:1.25;margin:8px 0}
+h2{font-size:1.15rem;margin:0 0 12px}
+.card{background:#fff;border-radius:16px;box-shadow:0 2px 14px rgba(40,54,115,.08);padding:20px;margin:14px 0}
+label{display:block;font-weight:500;margin:12px 0 4px}
+input[type=text],textarea{width:100%;padding:11px 12px;border:1.5px solid #d9dcea;border-radius:10px;font:inherit;color:var(--tx);background:#fff}
+input:focus,textarea:focus{outline:none;border-color:var(--ac)}
+input[type=radio],input[type=checkbox]{accent-color:var(--ac);width:18px;height:18px;margin-right:8px}
+.opt{display:flex;align-items:center;padding:6px 0}
+button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 18px;font:600 1rem Poppins,sans-serif;cursor:pointer}
+button.ghost{background:#fff;color:var(--ac);border:1.5px solid var(--ac)}
+button.full{width:100%;margin-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.err{color:#c0392b;font-weight:500;margin-top:10px}
+.ok{color:#1e8449;font-weight:600}
+.box{background:var(--bg);border:1.5px dashed var(--ac);border-radius:10px;padding:10px;word-break:break-all;margin:8px 0}
+.req{color:var(--ac)}
+.info{font-size:.9rem;opacity:.85}
+.tw{overflow:auto;max-height:70vh;border-radius:10px;border:1px solid #e3e5f0}
+table{border-collapse:collapse;width:100%;font-size:.88rem;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid #eceef6;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--tx);color:#fff;white-space:nowrap}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ============ 1. ISI CONFIG FIREBASE (dari Firebase Console) ============ */
+const firebaseConfig = {
+  apiKey: "AIzaSyCF6AmtLJ-51VRIK5YVUuFmPYd3TQ_SQYA",
+  authDomain: "lkpd-kegiatanbelajar1.firebaseapp.com",
+  projectId: "lkpd-kegiatanbelajar1",
+  storageBucket: "lkpd-kegiatanbelajar1.firebasestorage.app",
+  messagingSenderId: "734591396124",
+  appId: "1:734591396124:web:5f3680c2c61b7f611df2d9"
+};
+
+/* ============ 2. GANTI SOAL DI SINI (samakan dengan Google Form) ============
+   type: "pg" (pilihan ganda) | "cb" (kotak centang) | "isian" (singkat) | "paragraf" | "upload" (unggah foto)
+   req: true = wajib. Soal di bawah hanya CONTOH, ganti semuanya. */
+const QUESTIONS = [
+  {id:"q1", type:"upload", req:true, text:"Unggah foto celana yang Anda pilih untuk diamati.", desc:"Foto harus memperlihatkan celana secara utuh dan jelas."},
+  {id:"q2", type:"paragraf", req:true, text:"Apa nama atau jenis celana yang Anda pilih? Jelaskan ciri-ciri yang mendukung identifikasi tersebut."},
+  {id:"q3", type:"paragraf", req:true, text:"Identifikasi dan sebutkan bagian-bagian celana yang terdapat pada celana tersebut."},
+  {id:"q4", type:"paragraf", req:true, text:"Berdasarkan bentuknya, termasuk siluet apakah celana tersebut? Jelaskan karakteristik siluetnya."},
+  {id:"q5", type:"paragraf", req:true, text:"Menurut pengamatan Anda, bahan apa yang digunakan pada celana tersebut? Jelaskan karakteristik bahan yang terlihat atau terasa dari celana tersebut."}
+];
+
+/* ============ 3. URL GOOGLE APPS SCRIPT (untuk kirim spreadsheet ke email guru) ============
+   Isi setelah deploy Code.gs sebagai Web App. Contoh: https://script.google.com/macros/s/XXXX/exec */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1Cbg5-N5b_GwZbv_sPqy92h9mOw0AgbwPzbxcAbgmmngTh6uPJ_smpGyLCCjUPd0LLw/exec";
+const kirimScript = payload => {
+  if(!SCRIPT_URL || SCRIPT_URL==="ISI_DI_SINI") return Promise.resolve();
+  return fetch(SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)}).catch(()=>{});
+};
+
+const TITLE = "KEGIATAN BELAJAR 1 [DASAR-DASAR CELANA]";
+const DESC = "Formulir ini bertujuan untuk mengetahui pemahaman murid mengenai jenis, siluet, bagian-bagian, bahan, serta penggunaan celana berdasarkan karakteristik modelnya.";
+
+if(typeof firebase==="undefined"){document.getElementById("app").innerHTML="<div class='wrap'><div class='card err'>Library Firebase gagal dimuat dari gstatic.com. Penyebab umum: dibuka di preview yang memblokir situs luar, internet putus, atau ad blocker. Coba buka lewat link GitHub Pages (https://username.github.io/...).</div></div>";throw new Error("firebase tidak termuat");}
+if(firebaseConfig.apiKey==="ISI_DI_SINI"){document.getElementById("app").innerHTML="<div class='wrap'><div class='card err'>Konfigurasi Firebase belum diisi. Buka index.html lalu ganti ISI_DI_SINI dengan data dari Firebase Console.</div></div>";throw new Error("firebaseConfig belum diisi");}
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const fotoData = f => new Promise((ok,gagal)=>{
+  const r=new FileReader();
+  r.onerror=()=>gagal(new Error("Foto tidak bisa dibaca"));
+  r.onload=()=>{
+    const im=new Image();
+    im.onerror=()=>gagal(new Error("File bukan foto yang valid"));
+    im.onload=()=>{
+      const k=Math.min(1,1000/Math.max(im.width,im.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      ok(c.toDataURL("image/jpeg",0.7));
+    };
+    im.src=r.result;
+  };
+  r.readAsDataURL(f);
+});
+const $app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const cleanCode = s => s.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+let student = null, unsub = null;
+
+function header(){ return `<h1>${esc(TITLE)}</h1><p>${esc(DESC)}</p>`; }
+
+/* ---------- HALAMAN 1: LANDING ---------- */
+function landing(){
+  if(unsub){unsub();unsub=null}
+  $app.className = "wrap";
+  $app.innerHTML = header() + `
+  <div class="card"><h2>Masuk sebagai</h2>
+    <button class="full" onclick="formSiswa()">Peserta Didik</button>
+    <button class="full ghost" onclick="formGuru()">Tenaga Pendidik</button>
+  </div>`;
+}
+
+/* ---------- PESERTA DIDIK ---------- */
+function formSiswa(){
+  $app.innerHTML = header() + `
+  <div class="card"><h2>Peserta Didik</h2>
+    <label>Nama Lengkap <span class="req">*</span></label><input type="text" id="sn">
+    <label>No. Absen / NIM <span class="req">*</span></label><input type="text" id="sa">
+    <label>Email <span class="req">*</span></label><input type="email" id="se" placeholder="nama@email.com">
+    <label>Kelas / Semester <span class="req">*</span></label><input type="text" id="sk">
+    <label>Instansi <span class="req">*</span></label><input type="text" id="si">
+    <label>Kode Unik <span class="req">*</span></label><input type="text" id="sc" style="text-transform:uppercase">
+    <div class="err" id="msg"></div>
+    <button class="full" id="go">Lanjut</button>
+    <button class="full ghost" onclick="landing()">Kembali</button>
+  </div>`;
+  $("go").onclick = async () => {
+    const n=val("sn"),a=val("sa"),em=val("se").toLowerCase(),k=val("sk"),i=val("si"),c=cleanCode(val("sc"));
+    if(!n||!a||!em||!k||!i||!c) return $("msg").textContent="Semua kolom wajib diisi.";
+    if(!emailOk(em)) return $("msg").textContent="Format email tidak valid.";
+    $("go").disabled=true;
+    try{
+      const d = await db.collection("lkpd").doc(c).get();
+      if(!d.exists){ $("go").disabled=false; return $("msg").textContent="Kode unik tidak ditemukan, tanyakan ke guru kamu."; }
+      student = {nama:n,absen:a,email:em,kelas:k,instansi:i,kode:c,token:d.data().token,guru:d.data().namaGuru};
+      soal();
+    }catch(e){ $("go").disabled=false; $("msg").textContent="Gagal terhubung: "+e.message; }
+  };
+}
+
+/* ---------- HALAMAN 2: SOAL ---------- */
+function soal(){
+  const doneKey = "done_"+student.kode+"_"+student.email;
+  let html = header() + `<div class="card info"><b>${esc(student.nama)}</b> (${esc(student.absen)})<br>${esc(student.email)}<br>${esc(student.kelas)} • ${esc(student.instansi)}</div>`;
+  if(localStorage.getItem(doneKey)){
+    $app.innerHTML = html + `<div class="card ok">Kamu sudah mengirim jawaban di perangkat ini. Terima kasih!</div>`; return;
+  }
+  QUESTIONS.forEach((q,n)=>{
+    html += `<div class="card"><b>${n+1}. ${esc(q.text)}</b>${q.req?' <span class="req">*</span>':''}${q.desc?`<div class="info">${esc(q.desc)}</div>`:''}`;
+    if(q.type==="pg") q.options.forEach(o=>html+=`<label class="opt"><input type="radio" name="${q.id}" value="${esc(o)}">${esc(o)}</label>`);
+    else if(q.type==="cb") q.options.forEach(o=>html+=`<label class="opt"><input type="checkbox" name="${q.id}" value="${esc(o)}">${esc(o)}</label>`);
+    else if(q.type==="upload") html+=`<input type="file" id="${q.id}" accept="image/*" style="margin-top:8px">`;
+    else if(q.type==="isian") html+=`<input type="text" id="${q.id}" style="margin-top:8px">`;
+    else html+=`<textarea id="${q.id}" rows="4" style="margin-top:8px"></textarea>`;
+    html += `</div>`;
+  });
+  $app.innerHTML = html + `<div class="err" id="msg"></div><button class="full" id="kirim">Kirim Jawaban</button>`;
+  $("kirim").onclick = async () => {
+    const jawab = {}, files = {};
+    for(const q of QUESTIONS){
+      let v;
+      if(q.type==="pg"){const e=document.querySelector(`input[name="${q.id}"]:checked`); v=e?e.value:"";}
+      else if(q.type==="cb"){v=[...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(e=>e.value).join("; ");}
+      else if(q.type==="upload"){
+        const f=$(q.id).files[0];
+        if(f && !f.type.startsWith("image/")) return $("msg").textContent="File harus berupa foto (JPG/PNG).";
+        if(f && f.size>25*1024*1024) return $("msg").textContent="Ukuran foto terlalu besar (maks 25 MB).";
+        if(f) files[q.id]=f;
+        v=f?f.name:"";
+      }
+      else v=val(q.id);
+      if(q.req && !v) return $("msg").textContent="Ada pertanyaan wajib yang belum diisi: "+q.text;
+      jawab[q.id]=v;
+    }
+    $("kirim").disabled=true;
+    try{
+      if(Object.keys(files).length) $("msg").textContent="Memproses foto...";
+      for(const id in files){ jawab[id]=await fotoData(files[id]); }
+      await db.collection("hasil").doc(student.token).collection("jawaban").add({
+        nama:student.nama,absen:student.absen,email:student.email,kelasSemester:student.kelas,instansi:student.instansi,kode:student.kode,
+        jawaban:jawab,submittedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      kirimScript({action:"submit",kode:student.kode,nama:student.nama,absen:student.absen,email:student.email,kelas:student.kelas,instansi:student.instansi,
+        waktu:new Date().toLocaleString("id-ID"),jawaban:QUESTIONS.map(q=>q.type==="upload"&&jawab[q.id]?"(foto tersimpan, lihat di halaman hasil)":jawab[q.id])});
+      localStorage.setItem(doneKey,"1");
+      $app.innerHTML = header()+`<div class="card ok">Jawaban berhasil dikirim, terima kasih!</div>`;
+    }catch(e){ $("kirim").disabled=false; $("msg").textContent="Gagal mengirim: "+e.message; }
+  };
+}
+
+/* ---------- TENAGA PENDIDIK ---------- */
+function randomCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+function randomToken(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,"0")).join("")}
+
+function formGuru(){
+  $app.innerHTML = header() + `
+  <div class="card"><h2>Tenaga Pendidik</h2>
+    <label>Nama Lengkap <span class="req">*</span></label><input type="text" id="gn">
+    <label>Email <span class="req">*</span></label><input type="email" id="ge" placeholder="nama@email.com">
+    <label>Instansi <span class="req">*</span></label><input type="text" id="gi">
+    <label>Buat Kode Unik <span class="req">*</span></label>
+    <div class="row"><input type="text" id="gc" maxlength="12" placeholder="4-12 karakter: huruf, angka, -" style="text-transform:uppercase"><button class="ghost" style="flex:0 0 auto" onclick="$('gc').value=randomCode()">Acak kode</button></div>
+    <div class="err" id="msg"></div>
+    <button class="full" id="go">Buat Kode</button>
+    <button class="full ghost" onclick="landing()">Kembali</button>
+  </div>`;
+  $("gc").oninput = e => e.target.value = cleanCode(e.target.value);
+  $("go").onclick = async () => {
+    const n=val("gn"),em=val("ge").toLowerCase(),i=val("gi"),c=cleanCode(val("gc"));
+    if(!n||!em||!i||!c) return $("msg").textContent="Semua kolom wajib diisi.";
+    if(!emailOk(em)) return $("msg").textContent="Format email tidak valid.";
+    if(c.length<4||c.length>12) return $("msg").textContent="Kode harus 4 sampai 12 karakter.";
+    $("go").disabled=true;
+    const token = randomToken();
+    try{
+      const ref = db.collection("lkpd").doc(c);
+      await db.runTransaction(async t=>{
+        if((await t.get(ref)).exists) throw new Error("DIPAKAI");
+        t.set(ref,{namaGuru:n,email:em,instansi:i,token,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      });
+      kirimScript({action:"register",kode:c,token,namaGuru:n,email:em,instansi:i,judul:TITLE,pertanyaan:QUESTIONS.map(q=>q.text)});
+      const link = location.href.split("#")[0] + "#hasil-" + c + "-" + token;
+      $app.innerHTML = header()+`<div class="card"><h2 class="ok">Kode unik berhasil dibuat, silakan cek link berikut</h2>
+        <b>Link hasil jawaban:</b><div class="box">${esc(link)}</div>
+        <button class="full" onclick="navigator.clipboard.writeText('${link}');this.textContent='Tersalin!'">Salin link</button>
+        <p class="info">Dalam beberapa menit, link spreadsheet jawaban akan dikirim ke email <b>${esc(em)}</b> (cek juga folder Spam).</p>
+        <p class="info">Simpan link hasil ini, hanya orang yang punya link ini yang bisa melihat jawaban murid.</p>
+        <b>Kode unik untuk dibagikan ke murid:</b><div class="box" style="font-size:1.4rem;font-weight:700">${esc(c)}</div>
+        <button class="full ghost" onclick="navigator.clipboard.writeText('${c}');this.textContent='Tersalin!'">Salin kode</button>
+        <a href="${esc(link)}" onclick="setTimeout(route,50)"><button class="full" style="margin-top:14px">Buka halaman hasil</button></a></div>`;
+    }catch(e){
+      $("go").disabled=false;
+      $("msg").textContent = e.message==="DIPAKAI" ? "Kode sudah dipakai, silakan ganti." : "Gagal: "+e.message;
+    }
+  };
+}
+
+/* ---------- HALAMAN 3: HASIL ---------- */
+async function hasil(kode, token){
+  $app.className="wrap wide";
+  $app.innerHTML = header()+`<div class="card">Memuat...</div>`;
+  let guru;
+  try{
+    const d = await db.collection("lkpd").doc(kode).get();
+    if(!d.exists || d.data().token!==token) throw 0;
+    guru = d.data();
+  }catch(e){ $app.innerHTML=header()+`<div class="card err">Akses ditolak.</div>`; return; }
+  $app.innerHTML = header()+`
+  <div class="card info"><b>${esc(guru.namaGuru)}</b> (${esc(guru.email||"-")}) • ${esc(guru.instansi)}<br>Kode: <b>${esc(kode)}</b> • Terkumpul: <b id="cnt">0</b> murid</div>
+  <div class="card"><div class="row">
+    <input type="text" id="cari" placeholder="Cari nama...">
+    <button class="ghost" id="urut">Terbaru dulu</button>
+    <button id="csv">Unduh CSV (Excel)</button>
+    <button class="ghost" id="mail">Kirim spreadsheet ke email saya</button></div>
+    <div class="info" id="mailmsg" style="margin-top:8px"></div>
+    <div class="tw" style="margin-top:12px"><table id="tb"></table></div></div>`;
+  let rows=[], newest=true;
+  const draw=()=>{
+    const f=val("cari").toLowerCase();
+    let r=rows.filter(x=>x.nama.toLowerCase().includes(f));
+    r.sort((a,b)=>newest?b.t-a.t:a.t-b.t);
+    $("tb").innerHTML = "<tr><th>No</th><th>Waktu Kumpul</th><th>Nama Lengkap</th><th>No. Absen / NIM</th><th>Email</th><th>Kelas/Semester</th><th>Instansi</th>"
+      + QUESTIONS.map((q,n)=>`<th>${n+1}. ${esc(q.text)}</th>`).join("")+"</tr>"
+      + r.map((x,n)=>`<tr><td>${n+1}</td><td>${esc(x.waktu)}</td><td>${esc(x.nama)}</td><td>${esc(x.absen)}</td><td>${esc(x.email)}</td><td>${esc(x.kelasSemester)}</td><td>${esc(x.instansi)}</td>`
+      + QUESTIONS.map(q=>q.type==="upload"&&x.jawaban[q.id]?`<td><img src="${esc(x.jawaban[q.id])}" style="max-width:140px;border-radius:8px"></td>`:`<td>${esc(x.jawaban[q.id])}</td>`).join("")+"</tr>").join("");
+    $("cnt").textContent=rows.length; rows.view=r;
+  };
+  $("cari").oninput=draw;
+  $("urut").onclick=()=>{newest=!newest;$("urut").textContent=newest?"Terbaru dulu":"Terlama dulu";draw()};
+  $("csv").onclick=()=>{
+    const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';
+    const lines=[["No","Waktu Kumpul","Nama Lengkap","No. Absen / NIM","Email","Kelas/Semester","Instansi",...QUESTIONS.map(x=>x.text)].map(q).join(",")];
+    (rows.view||rows).forEach((x,n)=>lines.push([n+1,x.waktu,x.nama,x.absen,x.email,x.kelasSemester,x.instansi,...QUESTIONS.map(z=>z.type==="upload"&&x.jawaban[z.id]?"(foto: lihat di halaman hasil)":x.jawaban[z.id])].map(q).join(",")));
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"}));
+    a.download="hasil-"+kode+".csv"; a.click();
+  };
+  $("mail").onclick=async()=>{
+    $("mail").disabled=true;
+    await kirimScript({action:"email",kode,token});
+    $("mailmsg").textContent="Permintaan dikirim. Spreadsheet (.xlsx) akan masuk ke "+(guru.email||"email kamu")+" dalam beberapa menit.";
+    setTimeout(()=>$("mail").disabled=false,15000);
+  };
+  unsub = db.collection("hasil").doc(token).collection("jawaban").onSnapshot(s=>{
+    rows=s.docs.map(d=>{const x=d.data();const t=x.submittedAt?x.submittedAt.toMillis():Date.now();
+      return {...x,t,waktu:new Date(t).toLocaleString("id-ID"),jawaban:x.jawaban||{}}});
+    draw();
+  });
+}
+
+function route(){
+  const h=location.hash.slice(1);
+  if(h.startsWith("hasil-")){
+    const p=h.slice(6), i=p.lastIndexOf("-");
+    if(i>0) return hasil(p.slice(0,i), p.slice(i+1));
+  }
+  landing();
+}
+window.addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>
